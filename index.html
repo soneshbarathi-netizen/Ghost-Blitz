@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ghost Blitz — 10-Player Reflex Party Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-table: #0f172a;
+      --bg-felt: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-table);
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.11) 0%, rgba(15, 23, 42, 0.96) 70%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 8px);
+      color: #f8fafc;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      margin: 0;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Authentic 3D Card Table Perspective & Flip Mechanics */
+    .perspective-table {
+      perspective: 1200px;
+    }
+
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+
+    /* Textured Linen Card Stock & Gloss Sheen */
+    .card-linen {
+      background-color: #fbf8f1;
+      background-image:
+        radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.92) 0%, rgba(246, 240, 226, 0.85) 65%, rgba(226, 217, 198, 0.92) 100%),
+        repeating-linear-gradient(0deg, rgba(120, 113, 108, 0.04) 0px, rgba(120, 113, 108, 0.04) 1px, transparent 1px, transparent 3px),
+        repeating-linear-gradient(90deg, rgba(120, 113, 108, 0.04) 0px, rgba(120, 113, 108, 0.04) 1px, transparent 1px, transparent 3px);
+    }
+
+    .card-sheen {
+      background: linear-gradient(125deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.08) 38%, rgba(255,255,255,0) 60%);
+      pointer-events: none;
+    }
+
+    /* 3D Deal & Flip from Draw Deck Pile to Discard Pile */
+    @keyframes physicalCardFlip {
+      0% {
+        opacity: 0.4;
+        transform: translateX(-115px) translateY(-10px) scale(0.76) rotateY(180deg) rotateZ(-8deg);
+      }
+      45% {
+        opacity: 1;
+        transform: translateX(-35px) translateY(-22px) scale(1.06) rotateY(90deg) rotateZ(-3deg);
+      }
+      80% {
+        transform: translateX(4px) translateY(0px) scale(1.02) rotateY(-6deg) rotateZ(1deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0px) translateY(0px) scale(1) rotateY(0deg) rotateZ(0deg);
+      }
+    }
+
+    .animate-physical-flip {
+      animation: physicalCardFlip 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .animate-shake {
+      animation: shakeWrong 0.35s ease-in-out;
+    }
+
+    @keyframes pulsePop {
+      0% { transform: scale(0.92); opacity: 0; }
+      60% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-pop {
+      animation: pulsePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Physical Wooden Figurine Grab Animation */
+    @keyframes pieceGrabLunge {
+      0% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-18px) scale(1.16) rotate(-4deg); filter: drop-shadow(0 16px 14px rgba(0,0,0,0.65)); }
+      70% { transform: translateY(-6px) scale(1.05) rotate(2deg); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    .animate-piece-grab {
+      animation: pieceGrabLunge 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Tactile 3D-feel Game Buttons */
+    .tactile-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(2, 6, 23, 0.65), 0 8px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(2, 6, 23, 0.65), 0 3px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .tactile-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    /* Wooden Tabletop Piece Pedestal */
+    .wooden-piece-btn {
+      background: radial-gradient(circle at 50% 35%, rgba(51, 65, 85, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+        0 6px 0 #090d16,
+        0 10px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.15s ease;
+    }
+
+    .wooden-piece-btn:active:not(:disabled) {
+      transform: translateY(4px) scale(0.97);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.1),
+        0 2px 0 #090d16,
+        0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .wooden-piece-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.55);
+    }
+
+    /* Custom subtle scrollbars for 10-player ribbon */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+    .animate-float-slow {
+      animation: floatSlow 3.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between min-h-screen">
+
+  <!-- Top Header Bar -->
+  <header class="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-3 pb-2 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-xl bg-indigo-600/90 border border-indigo-400/40 flex items-center justify-center shadow-lg shrink-0">
+        <span class="text-xl">👻</span>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-xl font-bold tracking-tight leading-none text-white">GHOST BLITZ</h1>
+        <p class="text-[10px] sm:text-[11px] text-slate-400 font-medium">Up to 10 Players • Reflex Party</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btn-bgm-toggle" aria-label="Toggle Background Music" class="px-2.5 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/35 border border-purple-500/40 text-xs font-semibold text-purple-200 transition flex items-center gap-1">
+        <span>🎵</span><span id="bgm-header-label">BGM: Off</span>
+      </button>
+      <button id="btn-lore" class="px-2.5 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-xs font-semibold text-amber-200 transition flex items-center gap-1">
+        <span>📜</span><span>Lore</span>
+      </button>
+      <button id="btn-rules" class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+        Rules
+      </button>
+      <button id="btn-apk-info" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 transition flex items-center gap-1">
+        <span>📱</span><span>APK</span>
+      </button>
+      <button id="btn-mute" aria-label="Toggle Sound Effects" title="Toggle SFX" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-sm sm:text-base transition">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast / Non-blocking Alert Banner -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-sm px-4"></div>
+
+  <!-- MAIN APP CONTAINER -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-4 pb-4 flex flex-col justify-center">
+
+    <!-- ==================== VIEW 1: ENTRY MENU SCREEN ==================== -->
+    <section id="view-home" class="space-y-4 animate-pop">
+      <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 relative overflow-hidden">
+        <!-- Decorative Ambient Glow -->
+        <div class="absolute -top-24 -right-24 w-48 h-48 rounded-full bg-indigo-500/10 blur-2xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-48 h-48 rounded-full bg-purple-500/10 blur-2xl pointer-events-none"></div>
+
+        <!-- Entry Hero Banner -->
+        <div class="text-center space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[11px] font-bold uppercase tracking-widest text-indigo-300">
+            <span>🏰</span> Chronicles of Castle Geistesblitz
+          </div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">Ready to Grab the Relic?</h2>
+          <p class="text-xs text-slate-400 italic">"Balduin's enchanted cellar camera scrambled the manor's colors again..."</p>
+        </div>
+
+        <!-- Preview of the 5 Classic Pieces -->
+        <div class="flex items-center justify-center gap-2 sm:gap-3 py-2.5 px-3 rounded-2xl bg-slate-950/70 border border-slate-800/90 animate-float-slow" id="home-showcase">
+          <!-- Populated by JS with crisp SVGs -->
+        </div>
+
+        <!-- Player Profile & 16-Avatar Gallery Setup -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="input-nickname" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Choose Hunter & Name</label>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-open-lore-banner" type="button" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
+                📜 Manor Lore
+              </button>
+              <span id="connection-pill" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                Connecting...
+              </span>
+            </div>
+          </div>
+
+          <div class="flex gap-2.5 items-center">
+            <div id="selected-avatar-preview" class="w-12 h-12 shrink-0 rounded-2xl bg-slate-800 border-2 border-indigo-500/70 flex items-center justify-center overflow-hidden shadow-lg">
+              <!-- Active Avatar SVG -->
+            </div>
+            <div class="flex-1 space-y-1">
+              <input id="input-nickname" type="text" maxlength="14" placeholder="Enter nickname..." class="w-full h-10 px-3.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none text-white font-semibold text-sm placeholder:text-slate-600" />
+              <div id="selected-avatar-bio" class="text-[11px] text-indigo-300 font-medium truncate px-0.5">
+                Balduin the Poltergeist • Cellar Photographer
+              </div>
+            </div>
+          </div>
+
+          <!-- 16 Gothic/Spooky-Cute Illustrated Avatars Scrollable Grid -->
+          <div id="avatar-selector-grid" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 max-h-28 overflow-y-auto p-1.5 rounded-2xl bg-slate-950/80 border border-slate-800/90">
+            <!-- Populated by JS with 16 custom SVG portraits -->
+          </div>
+        </div>
+
+        <!-- Primary Entry Menu Modes -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <button id="btn-create-room" class="tactile-btn w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-base tracking-wide flex items-center justify-center gap-2">
+            <span>🎲</span> Create Room (2–10P)
+          </button>
+
+          <div class="flex gap-2">
+            <input id="input-room-code" type="text" maxlength="5" placeholder="CODE" class="w-24 sm:w-28 h-12 px-3 rounded-2xl bg-slate-950 border border-slate-700 focus:border-sky-500 focus:outline-none text-center font-display font-bold uppercase tracking-widest text-lg text-sky-300 placeholder:text-slate-600" />
+            <button id="btn-join-room" class="tactile-btn flex-1 h-12 px-4 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-base tracking-wide">
+              Join Room
+            </button>
+          </div>
+        </div>
+
+        <!-- Solo Practice / Bot Mode -->
+        <div class="bg-slate-950/65 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display font-bold text-sm text-slate-200">Solo Practice vs AI Bots</h3>
+              <p class="text-[11px] text-slate-400">Race against 3 smart mansion bots</p>
+            </div>
+            <select id="select-bot-speed" class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:outline-none">
+              <option value="chill">Chill Bots (3.6s)</option>
+              <option value="normal" selected>Normal Bots (2.4s)</option>
+              <option value="turbo">Turbo Bots (1.5s)</option>
+            </select>
+          </div>
+          <button id="btn-start-solo" class="tactile-btn w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-sm tracking-wide flex items-center justify-center gap-2">
+            <span>⚡</span> Play Solo Match Now
+          </button>
+        </div>
+
+        <!-- Entry Menu Audio & Export Footer Bar -->
+        <div class="pt-2 border-t border-slate-800/90 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <!-- BGM Music Bar -->
+          <div class="flex items-center justify-between sm:justify-start gap-2.5 bg-slate-950/80 border border-slate-800 rounded-2xl px-3 py-2">
+            <button id="btn-menu-bgm" type="button" class="flex items-center gap-1.5 text-xs font-bold text-purple-300 hover:text-purple-200 transition">
+              <span>🎼</span><span id="bgm-menu-label">Play Spooky Waltz</span>
+            </button>
+            <input id="bgm-volume-slider" type="range" min="0" max="100" value="45" aria-label="BGM Volume" class="w-20 accent-purple-500 cursor-pointer" />
+          </div>
+
+          <!-- One-Tap Download HTML Button -->
+          <button id="btn-download-html" type="button" class="tactile-btn px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+            <span>⬇️</span> Download HTML (For APK)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: MULTIPLAYER LOBBY ==================== -->
+    <section id="view-lobby" class="hidden space-y-4 animate-pop">
+      <div class="bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
+
+        <!-- Room Code Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-indigo-400">Room Code • Share with Friends</span>
+            <div class="flex items-center gap-3 mt-0.5">
+              <span id="lobby-room-code" class="font-display text-3xl sm:text-4xl font-bold tracking-widest text-white">----</span>
+              <button id="btn-copy-code" class="px-3 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/40 text-indigo-200 text-xs font-semibold transition active:scale-95">
+                📋 Copy Code
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 self-start sm:self-center">
+            <span id="lobby-player-count" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">
+              1 / 10 Players
+            </span>
+            <button id="btn-leave-lobby" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">
+              Leave
+            </button>
+          </div>
+        </div>
+
+        <!-- Connected Players Grid (Up to 10 Slots) -->
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Connected Players (2–10 Supported)</h3>
+          <div id="lobby-players-grid" class="grid grid-cols-2 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+            <!-- Player slots rendered here -->
+          </div>
+        </div>
+
+        <!-- Host Controls / Guest Waiting Message -->
+        <div id="lobby-host-controls" class="hidden pt-2 border-t border-slate-800 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <label class="text-xs font-semibold text-slate-300">Deck Length:</label>
+            <div class="flex gap-1.5" id="round-selector">
+              <button type="button" data-rounds="15" class="round-opt px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">15 Cards</button>
+              <button type="button" data-rounds="30" class="round-opt px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">30 Cards</button>
+              <button type="button" data-rounds="60" class="round-opt px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white border border-indigo-400">Full 60 Deck</button>
+            </div>
+          </div>
+
+          <button id="btn-start-multiplayer" class="tactile-btn w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-base tracking-wide">
+            🚀 Deal 60-Card Deck
+          </button>
+        </div>
+
+        <div id="lobby-guest-wait" class="hidden pt-2 border-t border-slate-800 text-center py-2">
+          <p class="text-sm font-medium text-slate-300 animate-pulse">Waiting for the room host to deal the deck...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: GAMEPLAY ARENA ==================== -->
+    <section id="view-game" class="hidden flex-1 flex flex-col justify-between gap-2">
+
+      <!-- Top Game Status & 10-Player Compact Score Ribbon -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-2xl px-3.5 py-2">
+          <div class="flex items-center gap-2">
+            <span id="game-round-badge" class="font-display font-bold text-sm sm:text-base text-white">Card 1 / 60</span>
+            <span id="game-room-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-800 text-indigo-300 border border-slate-700">SOLO</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="deck-remaining-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Deck: 59 left
+            </span>
+            <button id="btn-quit-game" class="text-xs font-semibold text-slate-400 hover:text-rose-300 px-2 py-1 rounded-lg transition">
+              Quit
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Scoreboard (Supports up to 10 players cleanly) -->
+        <div id="game-scoreboard" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- Player chips rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- Center Card Table Arena: Draw Deck Stack + Active Physical Card -->
+      <div class="flex-1 flex flex-col items-center justify-center my-1 relative perspective-table">
+        <!-- Timer Progress Bar -->
+        <div class="w-full max-w-sm h-1.5 bg-slate-800/90 rounded-full overflow-hidden mb-2.5 shadow-inner">
+          <div id="round-timer-bar" class="h-full bg-gradient-to-r from-amber-400 via-sky-400 to-indigo-500 w-full transition-all duration-100 ease-linear"></div>
+        </div>
+
+        <!-- Tabletop Deck Pile + Active Flipped Card Row -->
+        <div class="w-full flex items-center justify-center gap-3 sm:gap-5 px-1">
+
+          <!-- Left: 3D Physical Draw Deck Pile (Shrinks from 60 cards down to 0) -->
+          <div id="draw-deck-container" class="relative shrink-0 w-[86px] sm:w-[106px] aspect-[2.5/3.5] select-none transition-opacity duration-300">
+            <!-- Dynamic stacked cardboard thickness layers injected by JS -->
+            <div id="draw-deck-layers" class="absolute inset-0"></div>
+
+            <!-- Top Face-Down Card Back (Haunted Mansion Crest) -->
+            <div id="draw-deck-top" class="relative w-full h-full rounded-2xl border-[3px] border-amber-100/90 bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 shadow-[0_12px_24px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col items-center justify-between p-1.5">
+              <!-- Ornate Inner Gold Filigree Border -->
+              <div class="w-full h-full rounded-xl border border-amber-400/50 flex flex-col items-center justify-between py-1.5 px-1 relative bg-[radial-gradient(circle_at_50%_42%,rgba(129,140,248,0.22),transparent_72%)]">
+                <span class="text-[8px] font-display font-bold tracking-widest text-amber-300/80 uppercase">Geistesblitz</span>
+
+                <!-- Custom Haunted Mansion & Midnight Clock Crest SVG -->
+                <svg viewBox="0 0 80 80" class="w-12 h-12 sm:w-14 sm:h-14 drop-shadow">
+                  <circle cx="40" cy="40" r="32" fill="none" stroke="#FBBF24" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.65"/>
+                  <circle cx="40" cy="40" r="26" fill="#1e1b4b" stroke="#F59E0B" stroke-width="1.5"/>
+                  <!-- Full Moon -->
+                  <circle cx="40" cy="34" r="14" fill="#FEF3C7" opacity="0.92"/>
+                  <!-- Haunted Manor Silhouette -->
+                  <path d="M22 56 L22 42 L28 36 L34 42 L34 32 L40 24 L46 32 L46 42 L52 36 L58 42 L58 56 Z" fill="#0f172a"/>
+                  <!-- Glowing Manor Windows -->
+                  <rect x="38" y="34" width="4" height="5" rx="1" fill="#FBBF24"/>
+                  <rect x="26" y="45" width="3" height="4" fill="#FBBF24"/>
+                  <rect x="51" y="45" width="3" height="4" fill="#FBBF24"/>
+                  <!-- Little Ghost Silhouette -->
+                  <path d="M40 44 C36 44 34 47 34 51 L34 57 L37 55 L40 57 L43 55 L46 57 L46 51 C46 47 44 44 40 44 Z" fill="#F8FAFC"/>
+                </svg>
+
+                <span id="deck-stack-count" class="px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-amber-400/40 font-display font-bold text-[10px] sm:text-xs text-amber-300">
+                  59
+                </span>
+              </div>
+              <div class="card-sheen absolute inset-0"></div>
+            </div>
+          </div>
+
+          <!-- Right: Active Flipped Playing Card (Authentic Portrait Board-Game Proportions) -->
+          <div id="card-wrapper" class="relative w-[205px] sm:w-[235px] aspect-[2.5/3.5] card-linen rounded-[24px] border-[6px] border-white shadow-[0_22px_45px_rgba(0,0,0,0.75),0_4px_0_#cbd5e1,0_7px_0_#94a3b8] flex flex-col justify-between overflow-hidden preserve-3d">
+            <!-- Subtle Inner Vintage Card Frame -->
+            <div class="absolute inset-1.5 rounded-[16px] border border-stone-300/80 pointer-events-none"></div>
+
+            <!-- Top & Bottom Corner Indices -->
+            <div class="relative z-10 flex items-center justify-between px-3 pt-2">
+              <span id="card-corner-top" class="text-[10px] font-display font-bold tracking-wider text-stone-400 uppercase">#01</span>
+              <span class="text-[9px] font-display font-bold tracking-widest text-amber-700/60 uppercase">Cellar Plate</span>
+              <span class="w-2 h-2 rounded-full bg-stone-300/80"></span>
+            </div>
+
+            <!-- Dynamic Illustrated Tabletop Scene (Varied Poses & Spatial Composition) -->
+            <div id="card-scene-canvas" class="relative flex-1 w-full flex items-center justify-center px-2">
+              <!-- Populated dynamically with composed 2-object scene -->
+            </div>
+
+            <!-- Atmospheric Card Story Caption -->
+            <div class="relative z-10 px-3 text-center">
+              <p id="card-lore-caption" class="text-[9.5px] sm:text-[10px] font-medium italic text-stone-600 leading-tight line-clamp-1">
+                "Captured in the midnight cellar..."
+              </p>
+            </div>
+
+            <!-- Bottom Corner Index -->
+            <div class="relative z-10 flex items-center justify-between px-3 pb-1.5">
+              <span class="w-2 h-2 rounded-full bg-stone-300/80"></span>
+              <span id="card-corner-bottom" class="text-[10px] font-display font-bold tracking-wider text-stone-400 uppercase rotate-180">#01</span>
+            </div>
+
+            <!-- Gloss Card Coating Sheen -->
+            <div class="card-sheen absolute inset-0 z-10"></div>
+
+            <!-- Round Resolution Overlay (Appears when someone scores or everyone locks out) -->
+            <div id="round-overlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center text-center p-3.5 z-20 animate-pop">
+              <div id="overlay-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                Point Scored!
+              </div>
+              <h3 id="overlay-winner" class="font-display text-lg sm:text-xl font-bold text-white leading-tight">
+                Alex got it!
+              </h3>
+              <!-- Mini Visual Solution Piece -->
+              <div id="overlay-solution-icon" class="w-12 h-12 my-1.5"></div>
+              <p id="overlay-reason" class="text-[11px] sm:text-xs font-medium text-slate-200 leading-snug">
+                EXACT MATCH: White Ghost!
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Player Lockout / Status Indicator & Ambient Manor Whispers -->
+        <div id="player-status-banner" class="min-h-[1.75rem] mt-2 flex flex-col items-center justify-center text-center px-2">
+          <span class="text-xs font-medium text-slate-300">Grab the exact match—or the completely missing wooden piece!</span>
+        </div>
+      </div>
+  <!-- ==================== MODAL: MANOR CHRONICLES / LORE ==================== -->
+  <div id="modal-lore" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-lg w-full max-h-[86dvh] flex flex-col shadow-2xl animate-pop overflow-hidden">
+      <div class="flex items-center justify-between p-5 border-b border-slate-800 bg-slate-950/60">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">📜</span>
+          <div>
+            <h2 class="font-display text-lg sm:text-xl font-bold text-amber-200 leading-none">Chronicles of Castle Geistesblitz</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Archive of the Haunted Cellar & Five Relics</p>
+          </div>
+        </div>
+        <button class="modal-close w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <!-- Chapter 1 -->
+        <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-widest text-indigo-400">Chapter I • Balduin's Enchanted Camera</div>
+          <p>Deep beneath the cobwebbed rafters of <strong class="text-white">Castle Geistesblitz</strong>, the friendly house poltergeist <strong class="text-indigo-300">Balduin</strong> discovered an antique brass bellows camera in the wine cellar. Enchanted by moonlight and spilled ectoplasm, the lens refuses to develop colors properly—turning bottles red, mice blue, and chairs ghostly green!</p>
+        </div>
+
+        <!-- Chapter 2: The Five Sacred Relics -->
+        <div class="space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-widest text-amber-400 px-1">Chapter II • The Five True Relics</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2">
+              <span class="text-lg">👻</span>
+              <div><strong class="text-white">White Ghost (Balduin):</strong> The mischievous cellar photographer who loves hiding inside snapshots.</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2">
+              <span class="text-lg">🍾</span>
+              <div><strong class="text-emerald-400">Green Bottle:</strong> A century-old vintage of Glow-Moss Elixir from the duke's private vault.</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2">
+              <span class="text-lg">🐭</span>
+              <div><strong class="text-slate-300">Grey Mouse (Squeaks):</strong> Balduin's faithful assistant who nibbles cheese behind the bookshelves.</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2">
+              <span class="text-lg">📕</span>
+              <div><strong class="text-sky-400">Blue Book:</strong> The <em>Grimoire of Chromatic Hexes</em>, bound in sapphire midnight leather.</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2 sm:col-span-2">
+              <span class="text-lg">🪑</span>
+              <div><strong class="text-rose-400">Red Chair:</strong> The velvet parlor armchair where Balduin naps after midnight photo sessions.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter 3: The Midnight Pact -->
+        <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-widest text-emerald-400">Chapter III • The Relic Hunter's Pact</div>
+          <p>Whenever Balduin flips a freshly developed cellar plate onto the oak table, the manor's ghostly guests race to snatch the <strong class="text-white">one true relic</strong> that either survived the lens uncursed—or vanished completely from the frame!</p>
+        </div>
+
+        <!-- Chapter 4: Cast of 16 Manor Hunters -->
+        <div class="space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-widest text-purple-400 px-1">Chapter IV • The 16 Relic Hunters</div>
+          <div id="lore-cast-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <!-- Populated by JS with all 16 avatar bios -->
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-800 bg-slate-950/60">
+        <button class="modal-close tactile-btn w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm">Return to the Manor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: HOW TO PLAY RULES ==================== -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-xl font-bold text-white">How to Play Ghost Blitz</h2>
+        <button class="modal-close w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <p>There are <strong class="text-white">5 true items</strong> on your controller: <span class="text-slate-100 font-semibold">White Ghost</span>, <span class="text-emerald-400 font-semibold">Green Bottle</span>, <span class="text-slate-400 font-semibold">Grey Mouse</span>, <span class="text-sky-400 font-semibold">Blue Book</span>, and <span class="text-rose-400 font-semibold">Red Chair</span>.</p>
+
+        <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
+          <div class="font-bold text-emerald-400 text-xs uppercase tracking-wider">Rule 1: Exact Match</div>
+          <p class="text-xs">If one item on the card has its <strong class="text-white">true color</strong> (e.g. a <em>White Ghost</em> + <em>Blue Chair</em>), tap that exact matching item (<strong class="text-white">White Ghost</strong>)!</p>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
+          <div class="font-bold text-amber-400 text-xs uppercase tracking-wider">Rule 2: Nothing Matches (Elimination)</div>
+          <p class="text-xs">If <strong class="text-white">neither item</strong> has its true color (e.g. <em>Red Ghost</em> + <em>Blue Mouse</em>), tap the one item whose <strong class="text-white">shape AND color are completely missing</strong> from the card (<strong class="text-emerald-400">Green Bottle</strong>)!</p>
+        </div>
+
+        <p class="text-xs text-slate-400">Fastest correct tap wins <strong class="text-emerald-400">+1 pt</strong>. A wrong tap costs <strong class="text-rose-400">-1 pt</strong> and locks you out until the next card!</p>
+      </div>
+
+      <button class="modal-close tactile-btn w-full py-3 rounded-2xl bg-indigo-600 text-white font-display font-bold text-sm">Got It!</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: GET ANDROID APK GUIDE ==================== -->
+  <div id="modal-apk" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-xl font-bold text-white flex items-center gap-2"><span>📱</span> Package as Android APK</h2>
+        <button class="modal-close w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p>You can turn this exact multiplayer game into an installable <strong class="text-emerald-400">.apk</strong> for Android phones in under 5 minutes:</p>
+
+        <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-sky-400">Option A: No-Code Cloud APK (PWABuilder)</div>
+          <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
+            <li>Save this HTML file as <code class="text-amber-300">index.html</code> and host it free on <strong>GitHub Pages</strong>, <strong>Netlify</strong>, or <strong>Vercel</strong>.</li>
+            <li>Open <strong>pwabuilder.com</strong>, paste your live game URL, and click <strong>Package for Stores → Android</strong>.</li>
+            <li>Download the generated <code class="text-emerald-300">.apk</code> file and install it on up to 10 phones!</li>
+          </ol>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-indigo-400">Option B: Capacitor + Android Studio</div>
+          <ol class="list-decimal list-inside space-y-1 text-xs text-slate-300">
+            <li>Place <code class="text-amber-300">index.html</code> inside a <code class="text-amber-300">www/</code> folder.</li>
+            <li>Run <code class="text-slate-200">npx cap init && npx cap add android</code>.</li>
+            <li>Open in Android Studio and select <strong>Build → Build APK(s)</strong>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="btn-modal-download-html" type="button" class="tactile-btn flex-1 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-1.5">
+          <span>⬇️</span> Download Game HTML
+        </button>
+        <button class="modal-close tactile-btn px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT & FIREBASE ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CORE DATA DEFINITIONS, 16 GOTHIC AVATARS & MANOR LORE
+    // =========================================================================
+    const ITEMS = [
+      { id: 'ghost',  name: 'Ghost',  trueColor: 'white', label: 'White Ghost' },
+      { id: 'bottle', name: 'Bottle', trueColor: 'green', label: 'Green Bottle' },
+      { id: 'mouse',  name: 'Mouse',  trueColor: 'grey',  label: 'Grey Mouse' },
+      { id: 'book',   name: 'Book',   trueColor: 'blue',  label: 'Blue Book' },
+      { id: 'chair',  name: 'Chair',  trueColor: 'red',   label: 'Red Chair' }
+    ];
+
+    const COLORS = {
+      white: { name: 'White', fill: '#F8FAFC', stroke: '#475569', accent: '#CBD5E1', highlight: '#FFFFFF', shadow: '#94A3B8' },
+      green: { name: 'Green', fill: '#10B981', stroke: '#064E3B', accent: '#6EE7B7', highlight: '#A7F3D0', shadow: '#047857' },
+      grey:  { name: 'Grey',  fill: '#94A3B8', stroke: '#1E293B', accent: '#CBD5E1', highlight: '#E2E8F0', shadow: '#475569' },
+      blue:  { name: 'Blue',  fill: '#3B82F6', stroke: '#1E3A8A', accent: '#93C5FD', highlight: '#BFDBFE', shadow: '#1D4ED8' },
+      red:   { name: 'Red',   fill: '#EF4444', stroke: '#7F1D1D', accent: '#FCA5A5', highlight: '#FECACA', shadow: '#B91C1C' }
+    };
+
+    const AVATAR_ROSTER = [
+      { id: 'balduin',   name: 'Balduin',   title: 'Cellar Poltergeist',   bg: '#312e81', bio: 'Found the cursed brass camera in the wine cellar; never blinks during flash photography.' },
+      { id: 'schnurr',   name: 'Prof. Schnurr', title: 'Spectral Feline',  bg: '#334155', bio: 'Measures ectoplasmic wavelengths with monocle precision and purrs near blue books.' },
+      { id: 'cobweb',    name: 'Lady Cobweb', title: 'Silk Weaver',        bg: '#4c1d95', bio: 'Spins silver lace across the chandelier and spots uncursed relics before dust settles.' },
+      { id: 'candle',    name: 'Sir Candlewick', title: 'Wax Knight',      bg: '#78350f', bio: 'Sworn protector of the cellar stairs whose flame flickers green whenever a bottle vanishes.' },
+      { id: 'batwing',   name: 'Baron Batwing', title: 'Belfry Count',     bg: '#1e293b', bio: 'Hangs upside down above the card table, reading reversed snapshots effortlessly.' },
+      { id: 'vespera',   name: 'Countess Vespera', title: 'Moon Aristocrat', bg: '#831843', bio: 'Hosts midnight parlor tournaments and claims the Red Chair as her rightful throne.' },
+      { id: 'crystal',   name: 'Mme. Crystal', title: 'Parlor Clairvoyant', bg: '#164e63', bio: 'Gazes into polished glass bottles to foresee which relic Balduin left out of frame.' },
+      { id: 'ectoplasm', name: 'Capt. Ectoplasm', title: 'Phantom Mariner', bg: '#064e3b', bio: 'Navigates foggy corridors by compass and never falls for a red-tinted ghost decoy.' },
+      { id: 'alchemist', name: 'Dr. Alchemist', title: 'Potion Brewer',    bg: '#3f6212', bio: 'Spent forty years trying to distill the true emerald pigment of the Green Bottle.' },
+      { id: 'nocturne',  name: 'Duchess Nocturne', title: 'Velvet Banshee', bg: '#581c87', bio: 'Her melodic gasp freezes rival hunters for a split second at the card flip.' },
+      { id: 'gargoyle',  name: 'Chef Gargoyle', title: 'Stone Pâtissier',   bg: '#374151', bio: 'Bakes midnight soufflés in the manor kitchen and guards the cellar pantry mice.' },
+      { id: 'igor',      name: 'Igor',       title: 'Manor Bellhop',       bg: '#1e3a8a', bio: 'Polishes every wooden relic with beeswax before each round begins.' },
+      { id: 'pip',       name: 'Pip',        title: 'Lantern Imp',         bg: '#7c2d12', bio: 'Carries a marsh-fire lantern that reveals hidden colors in Balduin’s darkroom.' },
+      { id: 'raven',     name: 'Oracle Raven', title: 'Clocktower Seer',   bg: '#18181b', bio: 'Perches atop the grandfather clock, cawing once for exact matches and twice for voids.' },
+      { id: 'moth',      name: 'Archivist Moth', title: 'Grimoire Keeper', bg: '#1e1b4b', bio: 'Knows every page of the Blue Book by heart and flutters toward missing shapes.' },
+      { id: 'pumpkin',   name: 'Squire Pumpkin', title: 'Harvest Page',     bg: '#7f1d1d', bio: 'Carved from an heirloom manor gourd; brings lucky autumn reflexes to every duel.' }
+    ];
+
+    const MANOR_LORE_CAPTIONS = [
+      '"Flash powder erupted—Balduin’s lens twisted the parlor hues!"',
+      '"Developed in moonlight: spot what stayed true or vanished!"',
+      '"Squeaks scurried past the tripod just as the shutter clicked."',
+      '"A chill draft rattled the cellar door—mind the false colors!"',
+      '"From the dusty archive of Castle Geistesblitz, Plate #{N}."',
+      '"The brass bellows coughed purple smoke over this snapshot."',
+      '"Look closely! The camera hexed the pigments—or spared one?"',
+      '"Midnight chimes echo through the hall; snatch the true relic!"'
+    ];
+
+    /**
+     * Renders a rich custom gothic/spooky-cute SVG portrait for each of the 16 avatars.
+     */
+    function renderAvatarSVG(avatarId) {
+      const av = AVATAR_ROSTER.find(a => a.id === avatarId) || AVATAR_ROSTER[0];
+      const portraits = {
+        balduin: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><circle cx="32" cy="24" r="16" fill="#818cf8" opacity="0.25"/><path d="M18 48 C18 28 22 16 32 16 C42 16 46 28 46 48 L41 44 L36 48 L32 44 L28 48 L23 44 Z" fill="#F8FAFC"/><circle cx="27" cy="28" r="2.6" fill="#0f172a"/><circle cx="37" cy="28" r="2.6" fill="#0f172a"/><ellipse cx="32" cy="34" rx="2.5" ry="3.2" fill="#0f172a"/><rect x="23" y="37" width="18" height="11" rx="2" fill="#334155" stroke="#fbbf24" stroke-width="1.2"/><circle cx="32" cy="42.5" r="3.2" fill="#38bdf8"/>`,
+        schnurr: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><polygon points="18,26 21,12 29,21" fill="#94a3b8"/><polygon points="46,26 43,12 35,21" fill="#94a3b8"/><circle cx="32" cy="33" r="15" fill="#cbd5e1"/><circle cx="26" cy="31" r="2.5" fill="#0f172a"/><circle cx="38" cy="31" r="4.5" fill="none" stroke="#fbbf24" stroke-width="1.8"/><circle cx="38" cy="31" r="2.2" fill="#0f172a"/><polygon points="32,35 29.5,38 34.5,38" fill="#f472b6"/><path d="M16 35 L24 36 M16 39 L24 38 M48 35 L40 36 M48 39 L40 38" stroke="#475569" stroke-width="1.3"/>`,
+        cobweb: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M12 12 L52 52 M52 12 L12 52 M32 8 L32 56 M8 32 L56 32" stroke="#c4b5fd" stroke-width="0.9" opacity="0.35"/><circle cx="32" cy="33" r="14" fill="#f3e8ff"/><path d="M18 28 Q32 14 46 28 Q42 22 32 24 Q22 22 18 28 Z" fill="#1e1b4b"/><circle cx="27" cy="32" r="2.3" fill="#4c1d95"/><circle cx="37" cy="32" r="2.3" fill="#4c1d95"/><path d="M29 39 Q32 42 35 39" stroke="#db2777" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+        candle: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M32 10 C36 16 36 21 32 23 C28 21 28 16 32 10 Z" fill="#fbbf24"/><circle cx="32" cy="18" r="2.5" fill="#fef08a"/><rect x="23" y="24" width="18" height="26" rx="4" fill="#fef3c7"/><path d="M23 28 Q26 34 28 28 Q31 36 34 29 Q37 33 41 28" fill="#fde68a"/><circle cx="28" cy="36" r="2.2" fill="#1e293b"/><circle cx="36" cy="36" r="2.2" fill="#1e293b"/><path d="M29 42 L35 42" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>`,
+        batwing: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M8 30 Q14 20 22 26 Q18 34 12 36 Z" fill="#0f172a"/><path d="M56 30 Q50 20 42 26 Q46 34 52 36 Z" fill="#0f172a"/><polygon points="22,22 24,11 30,20" fill="#334155"/><polygon points="42,22 40,11 34,20" fill="#334155"/><circle cx="32" cy="33" r="13" fill="#475569"/><circle cx="27" cy="31" r="2.5" fill="#fbbf24"/><circle cx="37" cy="31" r="2.5" fill="#fbbf24"/><polygon points="28,37 30,41 31.5,37" fill="#fff"/><polygon points="36,37 34,41 32.5,37" fill="#fff"/>`,
+        vespera: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><polygon points="23,19 26,12 32,17 38,12 41,19" fill="#fbbf24"/><circle cx="32" cy="34" r="14" fill="#fce7f3"/><path d="M18 32 C18 20 46 20 46 32 C42 24 36 25 32 28 C28 25 22 24 18 32 Z" fill="#1e1b4b"/><circle cx="27" cy="33" r="2.3" fill="#831843"/><circle cx="37" cy="33" r="2.3" fill="#831843"/><path d="M29 40 Q32 42 35 40" stroke="#e11d48" stroke-width="2" fill="none"/>`,
+        crystal: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><circle cx="32" cy="30" r="15" fill="#22d3ee" opacity="0.85"/><circle cx="27" cy="25" r="4" fill="#cffafe" opacity="0.75"/><path d="M26 30 Q32 25 38 30 Q32 35 26 30 Z" fill="#0e7490"/><circle cx="32" cy="30" r="2.2" fill="#f0f9ff"/><path d="M20 48 L24 43 L40 43 L44 48 Z" fill="#fbbf24"/>`,
+        ectoplasm: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M16 23 L48 23 L42 15 L22 15 Z" fill="#022c22" stroke="#34d399" stroke-width="1.3"/><circle cx="32" cy="35" r="13" fill="#6ee7b7"/><circle cx="27" cy="33" r="2.4" fill="#022c22"/><circle cx="37" cy="33" r="2.4" fill="#022c22"/><path d="M24 39 Q32 45 40 39" stroke="#ecfdf5" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+        alchemist: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><circle cx="32" cy="34" r="14" fill="#fef3c7"/><rect x="20" y="27" width="10" height="7" rx="2" fill="#1e293b" stroke="#a3e635" stroke-width="1.5"/><rect x="34" y="27" width="10" height="7" rx="2" fill="#1e293b" stroke="#a3e635" stroke-width="1.5"/><circle cx="25" cy="30.5" r="1.8" fill="#bef264"/><circle cx="39" cy="30.5" r="1.8" fill="#bef264"/><path d="M26 40 Q32 44 38 40" stroke="#78350f" stroke-width="2" fill="none"/>`,
+        nocturne: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M16 46 Q18 18 32 16 Q46 18 48 46 Z" fill="#3b0764"/><circle cx="32" cy="32" r="12" fill="#e9d5ff"/><circle cx="28" cy="31" r="2.2" fill="#3b0764"/><circle cx="36" cy="31" r="2.2" fill="#3b0764"/><ellipse cx="32" cy="38" rx="2.5" ry="3.5" fill="#581c87"/>`,
+        gargoyle: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M22 20 C22 12 42 12 42 20 L40 24 L24 24 Z" fill="#f8fafc"/><rect x="20" y="24" width="24" height="22" rx="7" fill="#9ca3af"/><circle cx="27" cy="32" r="2.4" fill="#111827"/><circle cx="37" cy="32" r="2.4" fill="#111827"/><path d="M26 40 L30 38 L34 40 L38 38" stroke="#111827" stroke-width="1.8" fill="none"/>`,
+        igor: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><rect x="24" y="13" width="16" height="8" rx="2" fill="#dc2626" stroke="#fbbf24" stroke-width="1.2"/><circle cx="32" cy="34" r="14" fill="#bbf7d0"/><circle cx="27" cy="32" r="3" fill="#1e293b"/><circle cx="37" cy="33" r="2.1" fill="#1e293b"/><line x1="21" y1="26" x2="25" y2="26" stroke="#166534" stroke-width="1.5"/><path d="M28 41 L36 40" stroke="#166534" stroke-width="2" stroke-linecap="round"/>`,
+        pip: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><polygon points="18,22 14,13 24,18" fill="#fb923c"/><polygon points="46,22 50,13 40,18" fill="#fb923c"/><circle cx="32" cy="33" r="14" fill="#fdba74"/><circle cx="27" cy="31" r="2.5" fill="#431407"/><circle cx="37" cy="31" r="2.5" fill="#431407"/><path d="M27 38 Q32 43 37 38" stroke="#9a3412" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+        raven: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><circle cx="32" cy="32" r="15" fill="#27272a"/><circle cx="26" cy="29" r="3" fill="#fbbf24"/><circle cx="38" cy="29" r="3" fill="#fbbf24"/><circle cx="26" cy="29" r="1.4" fill="#09090b"/><circle cx="38" cy="29" r="1.4" fill="#09090b"/><polygon points="27,34 37,34 32,43" fill="#f59e0b"/>`,
+        moth: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M24 14 Q20 18 26 23" stroke="#a5b4fc" stroke-width="2" fill="none"/><path d="M40 14 Q44 18 38 23" stroke="#a5b4fc" stroke-width="2" fill="none"/><ellipse cx="18" cy="34" rx="8" ry="11" fill="#6366f1" opacity="0.7"/><ellipse cx="46" cy="34" rx="8" ry="11" fill="#6366f1" opacity="0.7"/><circle cx="32" cy="33" r="12" fill="#e0e7ff"/><circle cx="28" cy="32" r="2.8" fill="#1e1b4b"/><circle cx="36" cy="32" r="2.8" fill="#1e1b4b"/>`,
+        pumpkin: `<circle cx="32" cy="32" r="30" fill="${av.bg}"/><path d="M30 17 Q32 11 36 13" stroke="#16a34a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="32" cy="34" rx="17" ry="14" fill="#f97316"/><polygon points="25,30 28,26 30,30" fill="#fef08a"/><polygon points="39,30 36,26 34,30" fill="#fef08a"/><path d="M24 38 L28 41 L32 38 L36 41 L40 38" stroke="#fef08a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>`
+      };
+      return `<svg viewBox="0 0 64 64" class="w-full h-full block">${portraits[av.id] || portraits.balduin}</svg>`;
+    }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      function playTone(freq, type, duration, gainVal = 0.16, delay = 0) {
+        if (muted) return;
+        const c = getCtx();
+        if (!c) return;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, c.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, c.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(c.currentTime + delay);
+        osc.stop(c.currentTime + delay + duration);
+      }
+
+      function playBgmNote(freq, type, duration, baseGain) {
+        if (!bgmPlaying || bgmVolume <= 0) return;
+        const c = getCtx();
+        if (!c) return;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, c.currentTime);
+        const scaledGain = Math.max(0.002, baseGain * bgmVolume);
+        gain.gain.setValueAtTime(scaledGain, c.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0008, c.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(c.currentTime);
+        osc.stop(c.currentTime + duration);
+      }
+
+      function tickBgm() {
+        if (!bgmPlaying) return;
+        const step = WALTZ_SEQUENCE[bgmStep % WALTZ_SEQUENCE.length];
+        const isDownbeat = (bgmStep % 3 === 0);
+        // Pizzicato bass & harpsichord-like triangle lead
+        playBgmNote(step.bass, 'sine', 0.28, isDownbeat ? 0.14 : 0.08);
+        playBgmNote(step.lead, 'triangle', 0.30, isDownbeat ? 0.11 : 0.08);
+        bgmStep++;
+      }
+
+      // Filtered white-noise burst for authentic cardstock slide & snap
+      function playCardSlideNoise() {
+        if (muted) return;
+        const c = getCtx();
+        if (!c) return;
+        const bufferSize = Math.floor(c.sampleRate * 0.14);
+        const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+
+        const noise = c.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = c.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, c.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(2800, c.currentTime + 0.12);
+        filter.Q.value = 1.4;
+
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0.22, c.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.14);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(c.destination);
+        noise.start();
+      }
+
+      return {
+        toggleMute() {
+          muted = !muted;
+          return muted;
+        },
+        toggleBgm() {
+          bgmPlaying = !bgmPlaying;
+          if (bgmPlaying) {
+            getCtx();
+            tickBgm();
+            bgmInterval = setInterval(tickBgm, 360);
+          } else if (bgmInterval) {
+            clearInterval(bgmInterval);
+            bgmInterval = null;
+          }
+          return bgmPlaying;
+        },
+        ensureBgmStarted() {
+          if (!bgmPlaying) {
+            this.toggleBgm();
+          }
+          return bgmPlaying;
+        },
+        setBgmVolume(val) {
+          bgmVolume = Math.max(0, Math.min(1, Number(val) / 100));
+        },
+        isBgmPlaying() {
+          return bgmPlaying;
+        },
+        cardFlip() {
+          playCardSlideNoise();
+          playTone(290, 'triangle', 0.08, 0.10, 0.03);
+          playTone(540, 'sine', 0.09, 0.09, 0.07);
+        },
+        woodenGrab() {
+          // Crisp percussive wooden clack when grabbing a tabletop piece
+          playTone(420, 'triangle', 0.06, 0.22, 0);
+          playTone(680, 'sine', 0.05, 0.15, 0.015);
+        },
+        correct() {
+          playTone(587.33, 'sine', 0.18, 0.2, 0);     // D5
+          playTone(880.00, 'sine', 0.28, 0.22, 0.08);  // A5
+        },
+        wrong() {
+          playTone(165, 'sawtooth', 0.22, 0.16, 0);
+          playTone(130, 'sawtooth', 0.26, 0.16, 0.1);
+        },
+        victory() {
+          const notes = [523.25, 659.25, 783.99, 1046.50];
+          notes.forEach((n, idx) => playTone(n, 'triangle', 0.28, 0.2, idx * 0.11));
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 4. FIREBASE INITIALIZATION & STATE MANAGEMENT
+    // =========================================================================
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firebaseReady = false;
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'ghost-blitz-party';
+
+    async function initFirebase() {
+      const pill = document.getElementById('connection-pill');
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          throw new Error('Firebase config unavailable');
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        firebaseReady = Boolean(currentUser && db);
+
+        if (firebaseReady) {
+          pill.textContent = '● Online Ready';
+          pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        }
+      } catch (err) {
+        console.warn('Running in offline/solo-ready mode:', err.message);
+        pill.textContent = '● Solo Mode Ready';
+        pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30';
+      }
+    }
+
+    // Local Player Identity (Safe localStorage usage for nickname/avatar preference)
+    const LOCAL_PLAYER_ID = 'p_' + Math.random().toString(36).substring(2, 10);
+    let myAvatarIndex = 0;
+
+    function getPlayerId() {
+      return currentUser?.uid || LOCAL_PLAYER_ID;
+    }
+
+    function getPlayerProfile() {
+      const rawName = document.getElementById('input-nickname').value.trim();
+      const chosenAv = AVATAR_ROSTER[myAvatarIndex] || AVATAR_ROSTER[0];
+      const name = rawName || `${chosenAv.name}_${getPlayerId().slice(-3).toUpperCase()}`;
+      try {
+        localStorage.setItem('gb_nickname', rawName);
+        localStorage.setItem('gb_avatar', String(myAvatarIndex));
+      } catch (_) {}
+      return {
+        id: getPlayerId(),
+        name,
+        avatar: chosenAv.id
+      };
+    }
+
+    // Restore saved nickname & avatar
+    try {
+      const savedName = localStorage.getItem('gb_nickname');
+      const savedAvatar = localStorage.getItem('gb_avatar');
+      if (savedName) document.getElementById('input-nickname').value = savedName;
+      if (savedAvatar !== null) myAvatarIndex = Math.max(0, Number(savedAvatar)) % AVATAR_ROSTER.length;
+    } catch (_) {}
+      return {
+        id: getPlayerId(),
+        name,
+        avatar: AVATARS[myAvatarIndex]
+      };
+    }
+
+    // Restore saved nickname & avatar
+    try {
+      const savedName = localStorage.getItem('gb_nickname');
+      const savedAvatar = localStorage.getItem('gb_avatar');
+      if (savedName) document.getElementById('input-nickname').value = savedName;
+      if (savedAvatar !== null) myAvatarIndex = Number(savedAvatar) % AVATARS.length;
+    } catch (_) {}
+
+    // App State
+    const state = {
+      mode: 'home', // 'home' | 'lobby' | 'game' | 'podium'
+      isSolo: false,
+      roomCode: null,
+      unsubRoom: null,
+      roomData: null,
+      selectedRounds: 60,
+      // Solo engine state
+      soloDeck: [],
+      soloTimers: [],
+      roundStartTime: 0,
+      timerInterval: null,
+      lastRenderedRound: -1,
+      lastResolvedRound: -1
+    };
+
+    // =========================================================================
+    // 5. UI HELPERS & NAVIGATION
+    // Populate Home Showcase, 16-Avatar Gallery, Lore Cast & Bottom 5-Item Wooden Tabletop Arc
+    function selectAvatar(idx) {
+      myAvatarIndex = idx % AVATAR_ROSTER.length;
+      const av = AVATAR_ROSTER[myAvatarIndex];
+      const preview = document.getElementById('selected-avatar-preview');
+      const bioEl = document.getElementById('selected-avatar-bio');
+      if (preview) preview.innerHTML = renderAvatarSVG(av.id);
+      if (bioEl) bioEl.textContent = `${av.name} • ${av.title}`;
+
+      document.querySelectorAll('.avatar-tile').forEach((tile, i) => {
+        const isSelected = i === myAvatarIndex;
+        tile.className = isSelected
+          ? 'avatar-tile flex flex-col items-center p-1 rounded-xl bg-indigo-600/35 border-2 border-amber-400 shadow-md transition active:scale-95'
+          : 'avatar-tile flex flex-col items-center p-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 opacity-80 hover:opacity-100 transition active:scale-95';
+      });
+    }
+
+    function initStaticItemDisplays() {
+      const showcase = document.getElementById('home-showcase');
+      showcase.innerHTML = ITEMS.map(item => `
+        <div class="flex flex-col items-center gap-1">
+          <div class="w-11 h-11 sm:w-12 sm:h-12">${renderItemSVG(item.id, item.trueColor)}</div>
+          <span class="text-[10px] font-bold text-slate-400">${item.name}</span>
+        </div>
+      `).join('');
+
+      // Populate 16 Gothic/Spooky-Cute Avatars on Entry Menu
+      const avatarGrid = document.getElementById('avatar-selector-grid');
+      if (avatarGrid) {
+        avatarGrid.innerHTML = AVATAR_ROSTER.map((av, idx) => `
+          <button type="button" data-av-idx="${idx}" title="${av.name} — ${av.title}" class="avatar-tile">
+            <div class="w-9 h-9 rounded-full overflow-hidden shrink-0">${renderAvatarSVG(av.id)}</div>
+            <span class="text-[9px] font-bold text-slate-200 truncate w-full text-center mt-0.5">${av.name}</span>
+          </button>
+        `).join('');
+
+        avatarGrid.querySelectorAll('.avatar-tile').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectAvatar(Number(btn.dataset.avIdx));
+          });
+        });
+        selectAvatar(myAvatarIndex);
+      }
+
+      // Populate Manor Chronicles Cast Directory
+      const loreCast = document.getElementById('lore-cast-list');
+      if (loreCast) {
+        loreCast.innerHTML = AVATAR_ROSTER.map(av => `
+          <div class="p-2.5 rounded-xl bg-slate-950/75 border border-slate-800 flex items-start gap-2.5">
+            <div class="w-9 h-9 rounded-full overflow-hidden shrink-0 mt-0.5">${renderAvatarSVG(av.id)}</div>
+            <div class="min-w-0">
+              <div class="font-bold text-white text-xs truncate">${av.name} <span class="text-[10px] font-normal text-indigo-300">(${av.title})</span></div>
+              <p class="text-[11px] text-slate-400 leading-snug mt-0.5">${av.bio}</p>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Subtle semi-circle ergonomic arc offsets for the 5 physical tabletop pieces
+      const arcOffsets = ['translate-y-1', '-translate-y-0.5', '-translate-y-1.5', '-translate-y-0.5', 'translate-y-1'];
+
+      const controller = document.getElementById('controller-buttons');
+      controller.innerHTML = ITEMS.map((item, idx) => `
+        <button
+          type="button"
+          data-item="${item.id}"
+          class="item-btn wooden-piece-btn ${arcOffsets[idx]} flex flex-col items-center justify-center py-2 sm:py-2.5 px-1 rounded-2xl border-2 border-slate-700/90 active:border-amber-400 relative group"
+        >
+          <div class="piece-figurine w-12 h-12 sm:w-14 sm:h-14 pointer-events-none transition-transform">${renderItemSVG(item.id, item.trueColor)}</div>
+          <span class="mt-1 text-[10px] sm:text-xs font-display font-bold text-slate-200 tracking-tight pointer-events-none">${item.name}</span>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('.item-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          // Trigger physical grab lunge animation & wooden clack
+          const fig = btn.querySelector('.piece-figurine');
+          if (fig) {
+            fig.classList.remove('animate-piece-grab');
+            void fig.offsetWidth;
+            fig.classList.add('animate-piece-grab');
+          }
+          SoundFX.woodenGrab();
+          handlePlayerTap(btn.dataset.item);
+        });
+      });
+    }
+
+    /**
+     * Renders the physical card's 2-object tabletop illustration with varied spatial poses.
+     */
+    function renderCardScene(card, cardIndex) {
+      const layout = SCENE_LAYOUTS[(card.layoutIdx ?? cardIndex) % SCENE_LAYOUTS.length];
+      const floorHtml = layout.showFloor
+        ? `<div class="absolute bottom-3 inset-x-4 h-4 rounded-full bg-amber-900/10 border-t border-amber-900/15 pointer-events-none"></div>`
+        : `<div class="absolute inset-4 rounded-full border border-dashed border-stone-300/60 pointer-events-none"></div>`;
+
+      return `
+        ${floorHtml}
+        <div class="relative w-full h-full flex items-center justify-center">
+          <div class="${layout.leftClass} flex items-center justify-center transition-transform">
+            ${renderItemSVG(card.left.item, card.left.color)}
+          </div>
+          <div class="${layout.rightClass} flex items-center justify-center transition-transform">
+            ${renderItemSVG(card.right.item, card.right.color)}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Visually updates the 3D thickness of the remaining draw deck stack (from 60 cards down to 0).
+     */
+    function updateDrawDeckVisual(remainingCards, totalCards) {
+      const container = document.getElementById('draw-deck-container');
+      const layersEl = document.getElementById('draw-deck-layers');
+      const countEl = document.getElementById('deck-stack-count');
+      const pillEl = document.getElementById('deck-remaining-pill');
+
+      pillEl.textContent = `Deck: ${remainingCards} left`;
+      countEl.textContent = remainingCards;
+
+      if (remainingCards <= 0) {
+        container.classList.add('opacity-25');
+        layersEl.innerHTML = '';
+        return;
+      }
+
+      container.classList.remove('opacity-25');
+      // Calculate 1 to 8 visible cardboard edges based on remaining cards
+      const stackDepth = Math.max(1, Math.min(8, Math.ceil((remainingCards / Math.max(1, totalCards)) * 8)));
+      let layersHtml = '';
+      for (let i = stackDepth; i >= 1; i--) {
+        const offset = i * 2;
+        const shade = i % 2 === 0 ? 'bg-amber-100 border-stone-400' : 'bg-stone-200 border-stone-500';
+        layersHtml += `
+          <div style="transform: translate(${-offset}px, ${offset}px);"
+               class="absolute inset-0 rounded-2xl ${shade} border shadow-sm"></div>
+        `;
+      }
+      layersEl.innerHTML = layersHtml;
+    }
+
+    // =========================================================================
+    // 6. MULTIPLAYER ROOM LOGIC (FIRESTORE REAL-TIME SYNC)
+    // =========================================================================
+    function getRoomDocRef(code) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'ghost_blitz_rooms', code);
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    async function createOnlineRoom() {
+      if (!firebaseReady) {
+        showToast('Online multiplayer unavailable right now—try Solo Mode!', 'error');
+        return;
+      }
+      const profile = getPlayerProfile();
+      const code = generateRoomCode();
+      const roomRef = getRoomDocRef(code);
+
+      const initialRoom = {
+        code,
+        hostId: profile.id,
+        status: 'lobby', // 'lobby' | 'playing' | 'finished'
+        totalRounds: state.selectedRounds,
+        currentRound: 0,
+        deck: [],
+        roundResolved: false,
+        roundWinnerId: null,
+        roundWinnerName: '',
+        roundReason: '',
+        lockedPlayers: [],
+        players: {
+          [profile.id]: {
+            id: profile.id,
+            name: profile.name,
+            avatar: profile.avatar,
+            score: 0,
+            joinedAt: Date.now()
+          }
+        },
+        updatedAt: serverTimestamp()
+      };
+
+      try {
+        await setDoc(roomRef, initialRoom);
+        state.isSolo = false;
+        state.roomCode = code;
+        subscribeToRoom(code);
+        showToast(`Room ${code} created!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not create room. Check connection.', 'error');
+      }
+    }
+
+    async function joinOnlineRoom() {
+      if (!firebaseReady) {
+        showToast('Online multiplayer unavailable—try Solo Mode!', 'error');
+        return;
+      }
+      const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+      if (code.length < 4) {
+        showToast('Enter a valid 4-character Room Code', 'error');
+        return;
+      }
+
+      const roomRef = getRoomDocRef(code);
+      try {
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          showToast(`Room "${code}" not found!`, 'error');
+          return;
+        }
+        const data = snap.data();
+        const players = data.players || {};
+        const profile = getPlayerProfile();
+
+        if (!players[profile.id] && Object.keys(players).length >= 10) {
+          showToast('Room is full (Max 10 players)!', 'error');
+          return;
+        }
+
+        await updateDoc(roomRef, {
+          [`players.${profile.id}`]: {
+            id: profile.id,
+            name: profile.name,
+            avatar: profile.avatar,
+            score: players[profile.id]?.score || 0,
+            joinedAt: Date.now()
+          }
+        });
+
+        state.isSolo = false;
+        state.roomCode = code;
+        subscribeToRoom(code);
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to join room.', 'error');
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (state.unsubRoom) state.unsubRoom();
+      const roomRef = getRoomDocRef(code);
+
+      state.unsubRoom = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) {
+          showToast('Room was closed.', 'error');
+          leaveRoom();
+          return;
+        }
+        state.roomData = snap.data();
+        syncUIWithRoomData(state.roomData);
+      }, (err) => {
+        console.error('Room listener error:', err);
+        showToast('Connection lost to room.', 'error');
+      });
+    }
+
+    function leaveRoom() {
+      if (state.unsubRoom) {
+        state.unsubRoom();
+        state.unsubRoom = null;
+      }
+      clearSoloTimers();
+      state.roomCode = null;
+      state.roomData = null;
+      state.isSolo = false;
+      state.lastRenderedRound = -1;
+      state.lastResolvedRound = -1;
+      switchView('home');
+    }
+
+    async function startMultiplayerMatch() {
+      if (!state.roomData || state.roomData.hostId !== getPlayerId()) return;
+      const deck = generateValidatedDeck(state.selectedRounds);
+
+      // Reset all player scores to 0
+      const resetPlayers = {};
+      Object.values(state.roomData.players || {}).forEach(p => {
+        resetPlayers[p.id] = { ...p, score: 0 };
+      });
+
+      try {
+        await updateDoc(getRoomDocRef(state.roomCode), {
+          status: 'playing',
+          totalRounds: state.selectedRounds,
+          currentRound: 0,
+          deck,
+          roundResolved: false,
+          roundWinnerId: null,
+          roundWinnerName: '',
+          roundReason: '',
+          lockedPlayers: [],
+          players: resetPlayers
+        });
+      } catch (err) {
+        console.error(err);
+        showToast('Could not start game.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 7. SOLO PRACTICE / AI BOT ENGINE
+    // =========================================================================
+    function clearSoloTimers() {
+      state.soloTimers.forEach(t => clearTimeout(t));
+      state.soloTimers = [];
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function startSoloMatch() {
+      clearSoloTimers();
+      const profile = getPlayerProfile();
+      const totalRounds = 15;
+      const deck = generateValidatedDeck(totalRounds);
+
+      state.isSolo = true;
+      state.roomCode = 'SOLO';
+      state.lastRenderedRound = -1;
+      state.lastResolvedRound = -1;
+
+      state.roomData = {
+        code: 'SOLO',
+        hostId: profile.id,
+        status: 'playing',
+        totalRounds,
+        currentRound: 0,
+        deck,
+        roundResolved: false,
+        roundWinnerId: null,
+        roundWinnerName: '',
+        roundReason: '',
+        lockedPlayers: [],
+        players: {
+          [profile.id]: { id: profile.id, name: profile.name, avatar: profile.avatar, score: 0 },
+          bot_1: { id: 'bot_1', name: 'Balduin Bot', avatar: 'balduin', score: 0 },
+          bot_2: { id: 'bot_2', name: 'Prof. Schnurr', avatar: 'schnurr', score: 0 },
+          bot_3: { id: 'bot_3', name: 'Oracle Raven', avatar: 'raven', score: 0 }
+        }
+      };
+
+      syncUIWithRoomData(state.roomData);
+      scheduleSoloBotsForRound(0);
+    }
+
+    function scheduleSoloBotsForRound(roundIdx) {
+      const speedSetting = document.getElementById('select-bot-speed').value;
+      const baseDelay = speedSetting === 'chill' ? 3600 : speedSetting === 'turbo' ? 1500 : 2400;
+
+      const bots = ['bot_1', 'bot_2', 'bot_3'];
+      bots.forEach(botId => {
+        const reaction = baseDelay + Math.floor(Math.random() * 1400);
+        const timer = setTimeout(() => {
+          const r = state.roomData;
+          if (!r || r.status !== 'playing' || r.currentRound !== roundIdx || r.roundResolved) return;
+          if ((r.lockedPlayers || []).includes(botId)) return;
+
+          const card = r.deck[roundIdx];
+          // 85% chance bot picks right answer, 15% chance bot blunders
+          const picksCorrect = Math.random() < 0.85;
+          if (picksCorrect) {
+            resolveRoundWinner(botId, card.answer, card.reason);
+          } else {
+            // Bot taps a wrong item and locks itself out
+            r.lockedPlayers.push(botId);
+            r.players[botId].score = Math.max(0, r.players[botId].score - 1);
+            syncUIWithRoomData(r);
+          }
+        }, reaction);
+        state.soloTimers.push(timer);
+      });
+    }
+
+    // =========================================================================
+    // 8. UNIFIED UI RENDERING & GAMEPLAY RESOLUTION
+    // =========================================================================
+    function syncUIWithRoomData(room) {
+      if (!room) return;
+      const myId = getPlayerId();
+      const playersList = Object.values(room.players || {}).sort((a, b) => (b.score - a.score) || (a.joinedAt - b.joinedAt));
+
+      // --- LOBBY VIEW ---
+      if (room.status === 'lobby') {
+        if (state.mode !== 'lobby') switchView('lobby');
+        document.getElementById('lobby-room-code').textContent = room.code;
+        document.getElementById('lobby-player-count').textContent = `${playersList.length} / 10 Players`;
+
+        const isHost = room.hostId === myId;
+        document.getElementById('lobby-host-controls').classList.toggle('hidden', !isHost);
+        document.getElementById('lobby-guest-wait').classList.toggle('hidden', isHost);
+
+        const grid = document.getElementById('lobby-players-grid');
+        grid.innerHTML = playersList.map(p => {
+          const avMeta = AVATAR_ROSTER.find(a => a.id === p.avatar) || AVATAR_ROSTER[0];
+          return `
+          <div class="flex items-center gap-2.5 bg-slate-950/75 border ${p.id === myId ? 'border-indigo-500/60' : 'border-slate-800'} rounded-2xl px-3 py-2">
+            <div class="w-9 h-9 rounded-full overflow-hidden shrink-0">${renderAvatarSVG(p.avatar)}</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs sm:text-sm font-bold text-white truncate">
+                ${escapeHTML(p.name)} ${p.id === myId ? '<span class="text-indigo-400">(You)</span>' : ''}
+              </div>
+              <div class="text-[10px] text-slate-400 font-semibold truncate">${p.id === room.hostId ? '👑 Host • ' : ''}${avMeta.title}</div>
+            </div>
+          </div>
+        `;
+        }).join('');
+        return;
+      }
+
+      // --- GAMEPLAY VIEW ---
+      if (room.status === 'playing') {
+        if (state.mode !== 'game') switchView('game');
+
+        const roundNum = room.currentRound;
+        const card = room.deck[roundNum];
+        if (!card) return;
+
+        const remainingCards = Math.max(0, room.totalRounds - (roundNum + 1));
+        document.getElementById('game-round-badge').textContent = `Card ${roundNum + 1} / ${room.totalRounds}`;
+        document.getElementById('game-room-badge').textContent = room.code;
+        updateDrawDeckVisual(remainingCards, room.totalRounds);
+
+        // Render compact 10-player scoreboard ribbon
+        const lockedSet = new Set(room.lockedPlayers || []);
+        const sb = document.getElementById('game-scoreboard');
+        sb.innerHTML = playersList.map(p => {
+          const isLocked = lockedSet.has(p.id);
+          const isWinner = room.roundResolved && room.roundWinnerId === p.id;
+          return `
+            <div class="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs transition ${
+              isWinner ? 'bg-emerald-600/30 border-emerald-400 text-white' :
+              isLocked ? 'bg-rose-950/50 border-rose-800/60 opacity-55 text-rose-200' :
+              p.id === myId ? 'bg-indigo-950/80 border-indigo-500/60 text-white' :
+              'bg-slate-900/90 border-slate-800 text-slate-200'
+            }">
+              <div class="w-5 h-5 rounded-full overflow-hidden shrink-0">${renderAvatarSVG(p.avatar)}</div>
+              <span class="font-semibold max-w-[68px] truncate">${escapeHTML(p.name)}</span>
+              <span class="font-display font-bold px-1.5 py-0.2 rounded-md bg-slate-950/70 text-amber-300">${p.score}</span>
+              ${isLocked ? '<span title="Locked out this round">🔒</span>' : ''}
+            </div>
+          `;
+        }).join('');
+
+        // New Card Dealt Animation & Timer Start
+        if (state.lastRenderedRound !== roundNum) {
+          state.lastRenderedRound = roundNum;
+          SoundFX.cardFlip();
+
+          const cardEl = document.getElementById('card-wrapper');
+          cardEl.classList.remove('animate-physical-flip');
+          void cardEl.offsetWidth; // trigger reflow
+          cardEl.classList.add('animate-physical-flip');
+
+          const cardNumLabel = `#${String(roundNum + 1).padStart(2, '0')}`;
+          document.getElementById('card-corner-top').textContent = cardNumLabel;
+          document.getElementById('card-corner-bottom').textContent = cardNumLabel;
+          document.getElementById('card-scene-canvas').innerHTML = renderCardScene(card, roundNum);
+
+          const captionTemplate = MANOR_LORE_CAPTIONS[roundNum % MANOR_LORE_CAPTIONS.length];
+          const captionEl = document.getElementById('card-lore-caption');
+          if (captionEl) captionEl.textContent = captionTemplate.replace('{N}', String(roundNum + 1).padStart(2, '0'));
+
+          startVisualRoundTimer(roundNum);
+        }
+
+        // Update Controller Lockout State
+        const amILocked = lockedSet.has(myId);
+        document.querySelectorAll('.item-btn').forEach(btn => {
+          btn.disabled = amILocked || room.roundResolved;
+        });
+
+        const statusBanner = document.getElementById('player-status-banner');
+        if (amILocked && !room.roundResolved) {
+          statusBanner.innerHTML = `<span class="text-xs font-bold text-rose-400">🔒 Wrong piece! Locked out until the next card...</span>`;
+        } else if (!room.roundResolved) {
+          statusBanner.innerHTML = `<span class="text-xs font-medium text-slate-300">Grab the exact match—or the completely missing wooden piece!</span>`;
+        }
+
+        // Round Resolution Overlay
+        const overlay = document.getElementById('round-overlay');
+        if (room.roundResolved) {
+          overlay.classList.remove('hidden');
+          const badge = document.getElementById('overlay-badge');
+          const winnerEl = document.getElementById('overlay-winner');
+          const reasonEl = document.getElementById('overlay-reason');
+          const solIconEl = document.getElementById('overlay-solution-icon');
+
+          const ansItem = ITEMS.find(i => i.id === card.answer);
+          if (ansItem && solIconEl) {
+            solIconEl.innerHTML = renderItemSVG(ansItem.id, ansItem.trueColor);
+          }
+
+          if (room.roundWinnerId) {
+            badge.textContent = '+1 Point!';
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            winnerEl.textContent = `${room.roundWinnerName} grabbed it!`;
+          } else {
+            badge.textContent = 'Card Passed';
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1 bg-amber-500/20 text-amber-300 border border-amber-500/40';
+            winnerEl.textContent = 'Nobody scored!';
+          }
+          reasonEl.textContent = room.roundReason;
+
+          // Trigger celebration chime once per resolved round
+          if (state.lastResolvedRound !== roundNum) {
+            state.lastResolvedRound = roundNum;
+            if (room.roundWinnerId) SoundFX.correct();
+          }
+        } else {
+          overlay.classList.add('hidden');
+        }
+        return;
+      }
+
+      // --- PODIUM / FINISHED VIEW ---
+      if (room.status === 'finished') {
+        if (state.mode !== 'podium') {
+          switchView('podium');
+          SoundFX.victory();
+        }
+        renderPodium(playersList);
+      }
+    }
+
+    function startVisualRoundTimer(roundIdx) {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      const bar = document.getElementById('round-timer-bar');
+      const roundDuration = 10000; // 10s max per card before auto-reveal
+      const start = Date.now();
+
+      state.timerInterval = setInterval(() => {
+        const r = state.roomData;
+        if (!r || r.status !== 'playing' || r.currentRound !== roundIdx || r.roundResolved) {
+          clearInterval(state.timerInterval);
+          return;
+        }
+        const elapsed = Date.now() - start;
+        const pct = Math.max(0, 100 - (elapsed / roundDuration) * 100);
+        bar.style.width = `${pct}%`;
+
+        // Host (or Solo engine) auto-advances if time runs out
+        if (elapsed >= roundDuration && r.hostId === getPlayerId()) {
+          clearInterval(state.timerInterval);
+          const card = r.deck[roundIdx];
+          resolveRoundWinner(null, card.answer, `Time's up! Answer: ${card.reason}`);
+        }
+      }, 100);
+    }
+
+    /**
+     * Handles a player tapping one of the 5 object buttons.
+     */
+    async function handlePlayerTap(chosenItemId) {
+      const r = state.roomData;
+      if (!r || r.status !== 'playing' || r.roundResolved) return;
+
+      const myId = getPlayerId();
+      if ((r.lockedPlayers || []).includes(myId)) return;
+
+      const roundIdx = r.currentRound;
+      const card = r.deck[roundIdx];
+      if (!card) return;
+
+      if (chosenItemId === card.answer) {
+        // CORRECT TAP!
+        await resolveRoundWinner(myId, chosenItemId, card.reason);
+      } else {
+        // WRONG TAP -> Penalty & Lockout
+        SoundFX.wrong();
+        const cardEl = document.getElementById('card-wrapper');
+        cardEl.classList.remove('animate-shake');
+        void cardEl.offsetWidth;
+        cardEl.classList.add('animate-shake');
+
+        if (state.isSolo) {
+          r.lockedPlayers.push(myId);
+          r.players[myId].score = Math.max(0, r.players[myId].score - 1);
+          // If all players locked out, reveal and advance
+          if (r.lockedPlayers.length >= Object.keys(r.players).length) {
+            await resolveRoundWinner(null, card.answer, `Everyone locked out! ${card.reason}`);
+          } else {
+            syncUIWithRoomData(r);
+          }
+        } else {
+          const newLocked = Array.from(new Set([...(r.lockedPlayers || []), myId]));
+          const newScore = Math.max(0, (r.players[myId]?.score || 0) - 1);
+          const allLocked = newLocked.length >= Object.keys(r.players || {}).length;
+
+          try {
+            if (allLocked) {
+              await resolveRoundWinner(null, card.answer, `Everyone locked out! ${card.reason}`);
+            } else {
+              await updateDoc(getRoomDocRef(state.roomCode), {
+                lockedPlayers: newLocked,
+                [`players.${myId}.score`]: newScore
+              });
+            }
+          } catch (err) {
+            console.error(err);
+          }
+        }
+      }
+    }
+
+    /**
+     * Resolves the current round and schedules the next card after 2.2 seconds.
+     */
+    async function resolveRoundWinner(winnerId, answerId, reasonText) {
+      const r = state.roomData;
+      if (!r || r.roundResolved) return;
+
+      const winnerObj = winnerId ? r.players[winnerId] : null;
+      const roundIdx = r.currentRound;
+
+      if (state.isSolo) {
+        clearSoloTimers();
+        r.roundResolved = true;
+        r.roundWinnerId = winnerId;
+        r.roundWinnerName = winnerObj ? winnerObj.name : '';
+        r.roundReason = reasonText;
+        if (winnerObj) winnerObj.score += 1;
+        syncUIWithRoomData(r);
+
+        const nextTimer = setTimeout(() => {
+          if (roundIdx + 1 >= r.totalRounds) {
+            r.status = 'finished';
+            syncUIWithRoomData(r);
+          } else {
+            r.currentRound = roundIdx + 1;
+            r.roundResolved = false;
+            r.roundWinnerId = null;
+            r.roundWinnerName = '';
+            r.roundReason = '';
+            r.lockedPlayers = [];
+            syncUIWithRoomData(r);
+            scheduleSoloBotsForRound(r.currentRound);
+          }
+        }, 2200);
+        state.soloTimers.push(nextTimer);
+        return;
+      }
+
+      // Multiplayer Firestore Update
+      try {
+        const updates = {
+          roundResolved: true,
+          roundWinnerId: winnerId,
+          roundWinnerName: winnerObj ? winnerObj.name : '',
+          roundReason: reasonText
+        };
+        if (winnerObj) {
+          updates[`players.${winnerId}.score`] = (winnerObj.score || 0) + 1;
+        }
+        await updateDoc(getRoomDocRef(state.roomCode), updates);
+
+        // Advance to next card after 2.2 seconds (triggered by winner or host)
+        setTimeout(async () => {
+          const latest = state.roomData;
+          if (!latest || latest.status !== 'playing' || latest.currentRound !== roundIdx) return;
+          if (roundIdx + 1 >= latest.totalRounds) {
+            await updateDoc(getRoomDocRef(state.roomCode), { status: 'finished' });
+          } else {
+            await updateDoc(getRoomDocRef(state.roomCode), {
+              currentRound: roundIdx + 1,
+              roundResolved: false,
+              roundWinnerId: null,
+              roundWinnerName: '',
+              roundReason: '',
+              lockedPlayers: []
+            });
+          }
+        }, 2200);
+      } catch (err) {
+        console.error('Error resolving round:', err);
+      }
+    }
+
+    function renderPodium(sortedPlayers) {
+      const top3 = sortedPlayers.slice(0, 3);
+      // Visual podium order: 2nd (left), 1st (center), 3rd (right)
+      const podiumOrder = [
+        { player: top3[1], rank: 2, height: 'h-24', bg: 'bg-slate-700 border-slate-500', medal: '🥈' },
+        { player: top3[0], rank: 1, height: 'h-32', bg: 'bg-amber-500/25 border-amber-400', medal: '👑' },
+        { player: top3[2], rank: 3, height: 'h-20', bg: 'bg-orange-900/40 border-orange-600/60', medal: '🥉' }
+      ];
+
+      document.getElementById('podium-top3').innerHTML = podiumOrder.map(slot => {
+        if (!slot.player) return '';
+        return `
+          <div class="flex flex-col items-center w-24 sm:w-28">
+            <span class="text-2xl mb-1">${slot.medal}</span>
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden mb-1 border-2 border-slate-700 shadow-md">${renderAvatarSVG(slot.player.avatar)}</div>
+            <span class="text-xs font-bold text-white truncate max-w-full px-1">${escapeHTML(slot.player.name)}</span>
+            <div class="w-full ${slot.height} ${slot.bg} border-t-2 border-x-2 rounded-t-2xl mt-2 flex flex-col items-center justify-center">
+              <span class="font-display text-xl font-bold text-white">${slot.player.score}</span>
+              <span class="text-[10px] uppercase tracking-wider text-slate-300">pts</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('podium-full-list').innerHTML = sortedPlayers.map((p, idx) => `
+        <div class="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-xs sm:text-sm">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-display font-bold text-slate-400 w-5">#${idx + 1}</span>
+            <div class="w-6 h-6 rounded-full overflow-hidden shrink-0">${renderAvatarSVG(p.avatar)}</div>
+            <span class="font-semibold text-white truncate">${escapeHTML(p.name)}</span>
+          </div>
+          <span class="font-display font-bold text-amber-300">${p.score} pts</span>
+        </div>
+      `).join('');
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & BOOTSTRAP
+    // =========================================================================
+    document.getElementById('btn-create-room').addEventListener('click', () => {
+      updateBgmUI(SoundFX.ensureBgmStarted());
+      createOnlineRoom();
+    });
+    document.getElementById('btn-join-room').addEventListener('click', () => {
+      updateBgmUI(SoundFX.ensureBgmStarted());
+      joinOnlineRoom();
+    });
+    document.getElementById('btn-start-solo').addEventListener('click', () => {
+      updateBgmUI(SoundFX.ensureBgmStarted());
+      startSoloMatch();
+    });
+    document.getElementById('btn-start-multiplayer').addEventListener('click', startMultiplayerMatch);
+    document.getElementById('btn-leave-lobby').addEventListener('click', leaveRoom);
+    document.getElementById('btn-quit-game').addEventListener('click', leaveRoom);
+    document.getElementById('btn-podium-home').addEventListener('click', leaveRoom);
+
+    // BGM & Download Controls
+    document.getElementById('btn-bgm-toggle').addEventListener('click', () => {
+      updateBgmUI(SoundFX.toggleBgm());
+    });
+    document.getElementById('btn-menu-bgm').addEventListener('click', () => {
+      updateBgmUI(SoundFX.toggleBgm());
+    });
+    document.getElementById('bgm-volume-slider').addEventListener('input', (e) => {
+      SoundFX.setBgmVolume(e.target.value);
+    });
+    document.getElementById('btn-download-html').addEventListener('click', downloadGameHTML);
+    document.getElementById('btn-modal-download-html').addEventListener('click', downloadGameHTML);
+
+    document.getElementById('btn-play-again').addEventListener('click', async () => {
+      if (state.isSolo) {
+        startSoloMatch();
+      } else if (state.roomData?.hostId === getPlayerId()) {
+        await startMultiplayerMatch();
+      } else {
+        showToast('Waiting for host to restart...', 'info');
+      }
+    });
+
+    document.getElementById('btn-copy-code').addEventListener('click', () => {
+      if (!state.roomCode) return;
+      const temp = document.createElement('input');
+      temp.value = state.roomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      temp.remove();
+      showToast(`Copied room code: ${state.roomCode}`, 'success');
+    });
+
+    // Round selector buttons in Lobby
+    document.querySelectorAll('.round-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedRounds = Number(btn.dataset.rounds);
+        document.querySelectorAll('.round-opt').forEach(b => {
+          const active = Number(b.dataset.rounds) === state.selectedRounds;
+          b.className = active
+            ? 'round-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white border border-indigo-400'
+            : 'round-opt px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700';
+        });
+      });
+    });
+
+    // Sound Mute Toggle
+    document.getElementById('btn-mute').addEventListener('click', (e) => {
+      const isMuted = SoundFX.toggleMute();
+      e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    // Modals
+    document.getElementById('btn-lore').addEventListener('click', () => {
+      document.getElementById('modal-lore').classList.remove('hidden');
+    });
+    document.getElementById('btn-open-lore-banner').addEventListener('click', () => {
+      document.getElementById('modal-lore').classList.remove('hidden');
+    });
+    document.getElementById('btn-rules').addEventListener('click', () => {
+      document.getElementById('modal-rules').classList.remove('hidden');
+    });
+    document.getElementById('btn-apk-info').addEventListener('click', () => {
+      document.getElementById('modal-apk').classList.remove('hidden');
+    });
+    document.querySelectorAll('.modal-close').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('modal-lore').classList.add('hidden');
+        document.getElementById('modal-rules').classList.add('hidden');
+        document.getElementById('modal-apk').classList.add('hidden');
+      });
+    });
+
+    // Boot
+    initStaticItemDisplays();
+    initFirebase();
+  </script>
+</body>
+</html>
