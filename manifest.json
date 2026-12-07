@@ -4,9 +4,9 @@
   "display": "standalone",
   "name": "Ghost Blitz",
   "orientation": "any",
-  "scope": "/",
+  "scope": "Ghost-Blitz",
   "short_name": "Ghost Blitz",
-  "start_url": "/",
+  "start_url": "Ghost-Blitz/",
   "theme_color": "#ffffff",
   "icons": [
     {
